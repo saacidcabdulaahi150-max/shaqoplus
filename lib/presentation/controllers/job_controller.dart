@@ -23,6 +23,16 @@ class JobController extends GetxController {
   void onInit() {
     super.onInit();
     fetchInitialData();
+
+    // Dhageyso marka uu qofku Login ku soo daro xogtiisa
+    ever(_authController.user, (user) {
+      if (user != null) {
+        fetchUserApplications();
+      } else {
+        userApplications.clear();
+        appliedJobIds.clear();
+      }
+    });
   }
 
   Future<void> fetchInitialData() async {
