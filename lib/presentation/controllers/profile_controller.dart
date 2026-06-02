@@ -34,7 +34,7 @@ class ProfileController extends GetxController {
   }
 
   Future<void> fetchLatestProfile() async {
-    final userId = userProfile.value?.userId ?? _authController.user.value?.userId;
+    final userId = userProfile.value?.id ?? _authController.user.value?.id;
     if (userId == null) return;
 
     isLoading.value = true;
@@ -53,7 +53,7 @@ class ProfileController extends GetxController {
   }
 
   Future<void> updateProfile(Map<String, dynamic> data, {dynamic imageFile}) async {
-    final userId = userProfile.value?.userId ?? _authController.user.value?.userId;
+    final userId = userProfile.value?.id ?? _authController.user.value?.id;
     if (userId == null) return;
 
     isLoading.value = true;
@@ -66,8 +66,6 @@ class ProfileController extends GetxController {
       }
 
       await _authRepository.updateUserProfile(userId, data);
-
-      // ✅ FIX 3: fetchLatestProfile ka dib update si UI-ga uu ku muuqdo
       await fetchLatestProfile();
 
       Get.snackbar('Guul', 'Profile-kaaga waa la cusubaysiiyay',

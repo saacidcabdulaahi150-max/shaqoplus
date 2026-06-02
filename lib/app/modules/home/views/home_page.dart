@@ -232,7 +232,7 @@ class _HomePageState extends State<HomePage> {
             itemBuilder: (context, index) {
               final isAll = index == 0;
               final category = isAll ? null : jobController.categories[index - 1];
-              final categoryId = isAll ? null : (category!['id'] as int);
+              final categoryId = isAll ? null : category!['id'].toString();
               final isSelected = jobController.selectedCategoryId.value == categoryId;
               final label = isAll ? 'All' : category!['name'].toString();
 

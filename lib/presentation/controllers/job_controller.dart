@@ -12,7 +12,7 @@ class JobController extends GetxController {
   var allJobs = <JobModel>[].obs;
   var filteredJobs = <JobModel>[].obs;
   var categories = <Map<String, dynamic>>[].obs;
-  var selectedCategoryId = Rxn<int>();
+  var selectedCategoryId = Rxn<String>();
   var savedJobIds = <String>[].obs;
   var isLoading = false.obs;
   var isApplying = false.obs;
@@ -61,7 +61,7 @@ class JobController extends GetxController {
     }
   }
 
-  void filterJobs(int? categoryId) {
+  void filterJobs(String? categoryId) {
     selectedCategoryId.value = categoryId;
     if (categoryId == null) {
       filteredJobs.assignAll(allJobs);
@@ -71,19 +71,23 @@ class JobController extends GetxController {
     }
   }
 
-  // ✅ FIX: fetchUserApplications method ku daray
+  // ✅ FIX: fetchUserApplications method
   Future<void> fetchUserApplications() async {
     final user = _authController.user.value;
     if (user == null) return;
     try {
-      final data = await _repository.fetchUserApplications(user.userId);
+      final data = await _repository.fetchUserApplications(user.id);
       userApplications.assignAll(data);
+      
+      // Update the list of applied IDs to keep UI buttons in sync
+      final ids = data.map((app) => app['job_id'].toString()).toList();
+      appliedJobIds.assignAll(ids);
     } catch (e) {
       debugPrint('fetchUserApplications error: $e');
     }
   }
 
-  Future<void> applyForJob(String jobId, {dynamic resumeFile}) async {
+  Future<void> applyForJob(String jobId, {dynamic resumeFile, String? coverLetter}) async {
     final user = _authController.user.value;
     if (user == null) {
       Get.snackbar('Attention', 'Fadlan marka hore gal (Login)',
@@ -95,12 +99,13 @@ class JobController extends GetxController {
     try {
       String? resumeUrl;
       if (resumeFile != null) {
-        resumeUrl = await _repository.uploadResume(user.userId, resumeFile);
+        resumeUrl = await _repository.uploadResume(user.id, resumeFile);
       }
 
       final success = await _repository.applyForJob(
         jobId: jobId,
-        userId: user.userId,
+        userId: user.id,
+        coverLetter: coverLetter,
         resumeUrl: resumeUrl,
       );
 
@@ -129,7 +134,7 @@ class JobController extends GetxController {
 
     final result = await _repository.checkIfApplied(
       jobId: jobId,
-      userId: user.userId,
+      userId: user.id,
     );
 
     if (result) appliedJobIds.add(jobId);

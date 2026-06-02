@@ -4,6 +4,8 @@ import '../../presentation/controllers/auth_controller.dart';
 import '../../presentation/controllers/profile_controller.dart';
 import '../../presentation/controllers/job_controller.dart';
 
+import '../../presentation/controllers/chat_controller.dart';
+
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
@@ -11,5 +13,6 @@ class InitialBinding extends Bindings {
     Get.put(AuthController(), permanent: true);
     Get.put(JobController(), permanent: true);
     Get.put(ProfileController(), permanent: true);
+    Get.put(ChatController(), permanent: true);
   }
 }

@@ -51,9 +51,8 @@ class ApplicationsPage extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(height: 14),
             itemBuilder: (context, index) {
               final app = controller.userApplications[index];
-              final jobData = app['jobs'];
+              final jobData = app['job_listings']; // Mismatched key was here
               
-              // Haddii xogta shaqada la waayo (Join failed)
               if (jobData == null) return const SizedBox();
 
               final job = JobModel.fromJson(jobData);

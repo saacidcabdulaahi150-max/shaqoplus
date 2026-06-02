@@ -18,11 +18,12 @@ class JobRepository {
 
   Future<List<JobModel>> fetchAllJobs() async {
     try {
+      // Joining job_listings with companies
       final response = await _supabase
-          .from('jobs')
-          .select()
-          .eq('is_active', true)
-          .order('created_at', ascending: false);
+          .from('job_listings')
+          .select('*, companies(*)')
+          .eq('status', 'open')
+          .order('posted_at', ascending: false);
       
       final List<dynamic> data = response;
       return data.map((json) => JobModel.fromJson(json)).toList();
@@ -32,46 +33,26 @@ class JobRepository {
     }
   }
 
-  Future<List<JobModel>> fetchJobsByCategory(int categoryId) async {
+  Future<bool> applyForJob({required String jobId, required String userId, String? coverLetter, String? resumeUrl}) async {
     try {
-      final response = await _supabase
-          .from('jobs')
-          .select()
-          .eq('category_id', categoryId)
-          .eq('is_active', true);
-      
-      final List<dynamic> data = response;
-      return data.map((json) => JobModel.fromJson(json)).toList();
-    } catch (e) {
-      return [];
-    }
-  }
-
-  Future<bool> applyForJob({required String jobId, required String userId, String? resumeUrl}) async {
-    try {
-      await _supabase.from('applications').insert({
+      await _supabase.from('job_applications').insert({
         'job_id': jobId,
         'user_id': userId,
         'status': 'pending',
+        'cover_letter': coverLetter,
         'resume_url': resumeUrl,
       });
       return true;
     } catch (e) {
       debugPrint('Error applying for job: $e');
-      rethrow;
+      return false;
     }
   }
 
   Future<String?> uploadResume(String userId, dynamic file) async {
     try {
       final fileName = '$userId/${DateTime.now().millisecondsSinceEpoch}.pdf';
-      
-      if (file is File) {
-        await _supabase.storage.from('resumes').upload(fileName, file);
-      } else if (file is Uint8List) {
-        await _supabase.storage.from('resumes').uploadBinary(fileName, file);
-      }
-      
+      await _supabase.storage.from('resumes').uploadBinary(fileName, file is File ? await file.readAsBytes() : file);
       return _supabase.storage.from('resumes').getPublicUrl(fileName);
     } catch (e) {
       debugPrint('Error uploading resume: $e');
@@ -82,7 +63,7 @@ class JobRepository {
   Future<bool> checkIfApplied({required String jobId, required String userId}) async {
     try {
       final response = await _supabase
-          .from('applications')
+          .from('job_applications')
           .select()
           .eq('job_id', jobId)
           .eq('user_id', userId)
@@ -90,7 +71,6 @@ class JobRepository {
       
       return response != null;
     } catch (e) {
-      debugPrint('Error checking application status: $e');
       return false;
     }
   }
@@ -98,8 +78,8 @@ class JobRepository {
   Future<List<Map<String, dynamic>>> fetchUserApplications(String userId) async {
     try {
       final response = await _supabase
-          .from('applications')
-          .select('*, jobs(*)')
+          .from('job_applications')
+          .select('*, job_listings(*, companies(*))')
           .eq('user_id', userId)
           .order('applied_at', ascending: false);
       

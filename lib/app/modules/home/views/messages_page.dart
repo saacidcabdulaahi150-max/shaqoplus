@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:job_finder/presentation/controllers/chat_controller.dart';
+import 'package:job_finder/presentation/controllers/auth_controller.dart';
+import 'package:job_finder/data/models/message_model.dart';
+import 'package:intl/intl.dart';
 
 class MessagesPage extends StatefulWidget {
   const MessagesPage({super.key});
@@ -9,54 +14,47 @@ class MessagesPage extends StatefulWidget {
 
 class _MessagesPageState extends State<MessagesPage> {
   static const _primaryColor = Color(0xFF3D3DC4);
+  final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _messages = [
+  // In a real app, this list would also come from Supabase (Conversations)
+  final List<Map<String, dynamic>> _allContacts = [
     {
-      'name': 'Google HR',
-      'message': 'Thank you for applying! We reviewed your application...',
-      'time': '10:30 AM',
-      'unread': 2,
-      'color': Colors.red,
-      'initial': 'G',
-      'isOnline': true,
+      'id': 'c1b1e1e1-1111-1111-1111-111111111111',
+      'name': 'Shaqoplus Tech',
+      'lastMessage': 'Welcome! How can we help?',
+      'color': Colors.purple,
+      'initial': 'S',
     },
     {
+      'id': 'c2b2e2e2-2222-2222-2222-222222222222',
       'name': 'Salesforce Recruiter',
-      'message': 'Hi Said, we would like to schedule an interview with you.',
-      'time': '9:15 AM',
-      'unread': 1,
+      'lastMessage': 'Schedule an interview.',
       'color': Colors.blue,
       'initial': 'S',
-      'isOnline': true,
-    },
-    {
-      'name': 'PayPal Talent',
-      'message': 'Your profile looks great! Are you still interested?',
-      'time': 'Yesterday',
-      'unread': 0,
-      'color': Colors.indigo,
-      'initial': 'P',
-      'isOnline': false,
-    },
-    {
-      'name': 'Apple Careers',
-      'message': 'We have reviewed your portfolio and we are impressed.',
-      'time': 'Yesterday',
-      'unread': 0,
-      'color': Colors.black,
-      'initial': 'A',
-      'isOnline': false,
-    },
-    {
-      'name': 'Meta Recruiting',
-      'message': 'Hello! We found your profile matching our Flutter role.',
-      'time': 'Mon',
-      'unread': 0,
-      'color': Colors.indigo,
-      'initial': 'M',
-      'isOnline': true,
     },
   ];
+
+  List<Map<String, dynamic>> _filteredContacts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _filteredContacts = List.from(_allContacts);
+  }
+
+  void _onSearchChanged(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredContacts = List.from(_allContacts);
+      } else {
+        _filteredContacts = _allContacts
+            .where((c) =>
+                c['name'].toString().toLowerCase().contains(query.toLowerCase()) ||
+                c['lastMessage'].toString().toLowerCase().contains(query.toLowerCase()))
+            .toList();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,24 +64,12 @@ class _MessagesPageState extends State<MessagesPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Messages',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        title: const Text('Messages',
+            style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.bold)),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined, color: _primaryColor),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -92,19 +78,34 @@ class _MessagesPageState extends State<MessagesPage> {
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               decoration: BoxDecoration(
                 color: const Color(0xFFF5F5F5),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.search, color: Colors.grey, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Search messages...',
-                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  const Icon(Icons.search, color: Colors.grey, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      decoration: const InputDecoration(
+                        hintText: 'Search messages...',
+                        border: InputBorder.none,
+                        hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                      ),
+                    ),
                   ),
+                  if (_searchController.text.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        _searchController.clear();
+                        _onSearchChanged('');
+                      },
+                      child: const Icon(Icons.close, color: Colors.grey, size: 18),
+                    ),
                 ],
               ),
             ),
@@ -112,156 +113,77 @@ class _MessagesPageState extends State<MessagesPage> {
 
           // ── Message List ──
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _buildMessageCard(_messages[index]),
-            ),
+            child: _filteredContacts.isEmpty
+                ? _buildEmptyState()
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _filteredContacts.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final contact = _filteredContacts[index];
+                      return GestureDetector(
+                        onTap: () => Get.to(() => ChatPage(contact: contact)),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 26,
+                                backgroundColor: contact['color'],
+                                child: Text(contact['initial'],
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(contact['name'],
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                    const SizedBox(height: 4),
+                                    Text(contact['lastMessage'],
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMessageCard(Map<String, dynamic> msg) {
-    final hasUnread = (msg['unread'] as int) > 0;
-
-    return GestureDetector(
-      onTap: () => _openChat(msg),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Avatar
-            Stack(
-              children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: msg['color'] as Color,
-                  child: Text(
-                    msg['initial'] as String,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                if (msg['isOnline'] as bool)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: Colors.green,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 12),
-
-            // Message Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    msg['name'] as String,
-                    style: TextStyle(
-                      fontWeight: hasUnread
-                          ? FontWeight.bold
-                          : FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    msg['message'] as String,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: hasUnread ? Colors.black87 : Colors.grey,
-                      fontWeight: hasUnread
-                          ? FontWeight.w500
-                          : FontWeight.normal,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Time + Unread
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  msg['time'] as String,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: hasUnread ? _primaryColor : Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (hasUnread)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    decoration: const BoxDecoration(
-                      color: _primaryColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        msg['unread'].toString(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey.withValues(alpha: 0.3)),
+          const SizedBox(height: 16),
+          const Text('No messages found', style: TextStyle(color: Colors.grey)),
+        ],
       ),
-    );
-  }
-
-  void _openChat(Map<String, dynamic> msg) {
-    setState(() => msg['unread'] = 0);
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ChatPage(contact: msg)),
     );
   }
 }
 
-// ── Chat Page ──
 class ChatPage extends StatefulWidget {
   final Map<String, dynamic> contact;
-
   const ChatPage({super.key, required this.contact});
 
   @override
@@ -269,57 +191,20 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  static const _primaryColor = Color(0xFF3D3DC4);
-  final TextEditingController _msgController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
-
-  final List<Map<String, dynamic>> _chats = [
-    {
-      'text': 'Hello Said! We reviewed your application for the position.',
-      'isMe': false,
-      'time': '9:00 AM',
-    },
-    {
-      'text': 'Thank you! I am very interested in this opportunity.',
-      'isMe': true,
-      'time': '9:05 AM',
-    },
-    {
-      'text': 'Great! Could you share more about your experience?',
-      'isMe': false,
-      'time': '9:08 AM',
-    },
-    {
-      'text': 'I have 5 years of experience in Graphic Design and UI/UX. I hold a Bachelor\'s degree in Design.',
-      'isMe': true,
-      'time': '9:10 AM',
-    },
-  ];
+  final ChatController controller = Get.find<ChatController>();
+  final AuthController authController = Get.find<AuthController>();
+  final TextEditingController _textController = TextEditingController();
 
   @override
-  void dispose() {
-    _msgController.dispose();
-    _scrollController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    controller.fetchMessages(widget.contact['id']);
   }
 
-  void _sendMessage() {
-    if (_msgController.text.trim().isEmpty) return;
-    setState(() {
-      _chats.add({
-        'text': _msgController.text.trim(),
-        'isMe': true,
-        'time': 'Now',
-      });
-      _msgController.clear();
-    });
-    Future.delayed(const Duration(milliseconds: 100), () {
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    });
+  void _send() async {
+    if (_textController.text.isEmpty) return;
+    await controller.sendMessage(widget.contact['id'], _textController.text);
+    _textController.clear();
   }
 
   @override
@@ -330,164 +215,85 @@ class _ChatPageState extends State<ChatPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: widget.contact['color'] as Color,
-              child: Text(
-                widget.contact['initial'] as String,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.contact['name'] as String,
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (widget.contact['isOnline'] as bool)
-                  const Text(
-                    'Online',
-                    style: TextStyle(fontSize: 11, color: Colors.green),
-                  ),
-              ],
-            ),
-          ],
-        ),
+        title: Text(widget.contact['name'], style: const TextStyle(color: Colors.black, fontSize: 16, fontWeight: FontWeight.bold)),
       ),
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _chats.length,
-              itemBuilder: (context, index) =>
-                  _buildChatBubble(_chats[index]),
-            ),
+            child: Obx(() {
+              if (controller.isLoading.value) return const Center(child: CircularProgressIndicator());
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: controller.messages.length,
+                itemBuilder: (context, index) {
+                  final msg = controller.messages[index];
+                  final isMe = msg.senderId == authController.user.value?.id;
+                  return _buildBubble(msg, isMe);
+                },
+              );
+            }),
           ),
-
-          // ── Input ──
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F5F5),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: TextField(
-                      controller: _msgController,
-                      decoration: const InputDecoration(
-                        hintText: 'Type a message...',
-                        hintStyle:
-                        TextStyle(color: Colors.grey, fontSize: 14),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: _sendMessage,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(
-                      color: _primaryColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.send, color: Colors.white, size: 20),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildInput(),
         ],
       ),
     );
   }
 
-  Widget _buildChatBubble(Map<String, dynamic> chat) {
-    final isMe = chat['isMe'] as bool;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+  Widget _buildBubble(MessageModel msg, bool isMe) {
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isMe ? const Color(0xFF3D3DC4) : Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(isMe ? 16 : 4),
+            bottomRight: Radius.circular(isMe ? 4 : 16),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(msg.content, style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 14)),
+            const SizedBox(height: 4),
+            Text(DateFormat('hh:mm a').format(msg.createdAt), style: TextStyle(color: isMe ? Colors.white70 : Colors.grey, fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInput() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      color: Colors.white,
       child: Row(
-        mainAxisAlignment:
-        isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (!isMe) ...[
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: widget.contact['color'] as Color,
-              child: Text(
-                widget.contact['initial'] as String,
-                style: const TextStyle(color: Colors.white, fontSize: 10),
+          Expanded(
+            child: TextField(
+              controller: _textController,
+              decoration: InputDecoration(
+                hintText: 'Type a message...',
+                filled: true,
+                fillColor: const Color(0xFFF5F5F5),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
             ),
-            const SizedBox(width: 8),
-          ],
-          Column(
-            crossAxisAlignment: isMe
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.start,
-            children: [
-              Container(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.65,
-                ),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isMe ? _primaryColor : Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(16),
-                    topRight: const Radius.circular(16),
-                    bottomLeft: Radius.circular(isMe ? 16 : 4),
-                    bottomRight: Radius.circular(isMe ? 4 : 16),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
-                child: Text(
-                  chat['text'] as String,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isMe ? Colors.white : Colors.black87,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                chat['time'] as String,
-                style:
-                const TextStyle(fontSize: 10, color: Colors.grey),
-              ),
-            ],
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: _send,
+            child: const CircleAvatar(
+              backgroundColor: Color(0xFF3D3DC4),
+              child: Icon(Icons.send, color: Colors.white, size: 20),
+            ),
           ),
         ],
       ),

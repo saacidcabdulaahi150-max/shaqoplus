@@ -2,77 +2,69 @@ import 'package:flutter/material.dart';
 
 class JobModel {
   final String id;
-  final String employerId;
+  final String companyId;
+  final String categoryId;
   final String title;
+  final String type;
+  final String locationType;
+  final String description;
+  final double salaryMin;
+  final double salaryMax;
+  final String status;
+  final DateTime postedAt;
+  
+  // Extra fields from joined table 'companies'
   final String companyName;
   final String companyLogo;
-  final String location;
-  final String jobType;
-  final String salaryRange;
-  final String description;
-  final List<String> skills;
-  final DateTime deadline;
-  final int? categoryId; // Added this
-  final bool isActive;
-  final DateTime createdAt;
+  final String companyLocation;
 
   JobModel({
     required this.id,
-    required this.employerId,
+    required this.companyId,
+    required this.categoryId,
     required this.title,
+    required this.type,
+    required this.locationType,
+    required this.description,
+    required this.salaryMin,
+    required this.salaryMax,
+    required this.status,
+    required this.postedAt,
     required this.companyName,
     required this.companyLogo,
-    required this.location,
-    required this.jobType,
-    required this.salaryRange,
-    required this.description,
-    this.skills = const [],
-    required this.deadline,
-    this.categoryId,
-    this.isActive = true,
-    required this.createdAt,
+    required this.companyLocation,
   });
 
   factory JobModel.fromJson(Map<String, dynamic> json) {
+    // Handling joined 'companies' table data
+    final company = json['companies'] ?? {};
+    
     return JobModel(
       id: json['id'] ?? '',
-      employerId: json['employer_id'] ?? '',
+      companyId: json['company_id'] ?? '',
+      categoryId: json['category_id'] ?? '',
       title: json['title'] ?? '',
-      companyName: json['company_name'] ?? '',
-      companyLogo: json['company_logo'] ?? 'https://via.placeholder.com/150',
-      location: json['location'] ?? '',
-      jobType: json['job_type'] ?? 'Full-time',
-      salaryRange: json['salary_range'] ?? 'Negotiable',
+      type: json['type'] ?? 'Full-time',
+      locationType: json['location_type'] ?? 'On-site',
       description: json['description'] ?? '',
-      skills: json['skills'] != null ? List<String>.from(json['skills']) : [],
-      deadline: DateTime.parse(json['deadline'] ?? DateTime.now().add(const Duration(days: 30)).toIso8601String()),
-      categoryId: json['category_id'],
-      isActive: json['is_active'] ?? true,
-      createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
+      salaryMin: (json['salary_min'] ?? 0).toDouble(),
+      salaryMax: (json['salary_max'] ?? 0).toDouble(),
+      status: json['status'] ?? 'active',
+      postedAt: DateTime.parse(json['posted_at'] ?? DateTime.now().toIso8601String()),
+      companyName: company['name'] ?? 'Unknown Company',
+      companyLogo: company['logo_url'] ?? 'https://via.placeholder.com/150',
+      companyLocation: company['location'] ?? 'Unknown',
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'employer_id': employerId,
-      'title': title,
-      'company_name': companyName,
-      'company_logo': companyLogo,
-      'location': location,
-      'job_type': jobType,
-      'salary_range': salaryRange,
-      'description': description,
-      'skills': skills,
-      'deadline': deadline.toIso8601String(),
-      'category_id': categoryId,
-      'is_active': isActive,
-      'created_at': createdAt.toIso8601String(),
-    };
-  }
-
+  String get salaryRange => '\$${salaryMin.toInt()} - \$${salaryMax.toInt()}';
   String get formattedSalary => salaryRange;
-  String get employmentType => jobType;
+  String get employmentType => type;
+  String get location => companyLocation;
+  String get jobType => type;
+  List<String> get skills => []; // Can be fetched from user_skills or requirements
+  DateTime get deadline => postedAt.add(const Duration(days: 30));
+  DateTime get createdAt => postedAt;
 
   Color get companyColor {
     final colors = [Colors.red, Colors.blue, Colors.indigo, Colors.orange, Colors.purple, Colors.green];

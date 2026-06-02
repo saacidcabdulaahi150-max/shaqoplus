@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:job_finder/data/models/user_model.dart';
@@ -17,7 +16,7 @@ class AuthRepository {
 
     return await getUserData(response.user!.id) ??
         UserModel(
-          userId: response.user!.id,
+          id: response.user!.id,
           email: email,
           fullName: response.user!.userMetadata?['full_name'] ?? '',
           createdAt: DateTime.now(),
@@ -34,15 +33,14 @@ class AuthRepository {
     if (response.user == null) throw Exception('Registration failed');
 
     final user = UserModel(
-      userId: response.user!.id,
+      id: response.user!.id,
       email: email,
       fullName: name,
       createdAt: DateTime.now(),
     );
 
-    // ✅ FIX: toJson() kaliya schema columns — user_type iyo created_at lagama darin
     await _supabase.from('users').upsert({
-      'user_id': user.userId,
+      'id': user.id,
       'email': user.email,
       'full_name': user.fullName,
     });
@@ -59,8 +57,9 @@ class AuthRepository {
       final response = await _supabase
           .from('users')
           .select()
-          .eq('user_id', userId)
-          .single();
+          .eq('id', userId)
+          .maybeSingle();
+      if (response == null) return null;
       return UserModel.fromJson(response);
     } catch (e) {
       debugPrint('getUserData error: $e');
@@ -69,42 +68,37 @@ class AuthRepository {
   }
 
   Future<void> updateUserProfile(String userId, Map<String, dynamic> data) async {
-    // ✅ FIX: null values iyo unknown columns ka saaro
-    final allowedColumns = {
-      'full_name', 'phone', 'profile_image', 'title',
-      'location', 'experience', 'education', 'about', 'skills',
-    };
-
-    final cleanData = Map<String, dynamic>.fromEntries(
-      data.entries.where((e) =>
-      allowedColumns.contains(e.key) && e.value != null),
-    );
-
-    if (cleanData.isEmpty) return;
-
-    await _supabase.from('users').update(cleanData).eq('user_id', userId);
+    try {
+      await _supabase.from('users').upsert({
+        'id': userId,
+        ...data,
+      });
+    } catch (e) {
+      debugPrint('updateUserProfile error: $e');
+      rethrow;
+    }
   }
 
   Future<String?> uploadAvatar(String userId, dynamic imageFile) async {
     try {
-      final String fileName =
-          '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final String fileName = '$userId/avatar.jpg';
 
       if (imageFile is File) {
         await _supabase.storage.from('avatars').upload(
           fileName,
           imageFile,
-          fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
+          fileOptions: const FileOptions(cacheControl: '0', upsert: true),
         );
       } else if (imageFile is Uint8List) {
         await _supabase.storage.from('avatars').uploadBinary(
           fileName,
           imageFile,
-          fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
+          fileOptions: const FileOptions(cacheControl: '0', upsert: true),
         );
       }
 
-      return _supabase.storage.from('avatars').getPublicUrl(fileName);
+      final String publicUrl = _supabase.storage.from('avatars').getPublicUrl(fileName);
+      return '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
     } catch (e) {
       debugPrint('uploadAvatar error: $e');
       return null;

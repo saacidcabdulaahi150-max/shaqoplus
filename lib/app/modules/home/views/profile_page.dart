@@ -7,6 +7,7 @@ import 'package:job_finder/presentation/controllers/profile_controller.dart';
 import 'package:job_finder/presentation/controllers/job_controller.dart';
 import 'package:job_finder/data/models/user_model.dart';
 import 'package:job_finder/data/models/job_model.dart';
+import 'settings_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -280,17 +281,34 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  GestureDetector(
-                    onTap: _openEditProfile,
-                    child: Container(
-                      width: 40, height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8E8FF),
-                        borderRadius: BorderRadius.circular(12),
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => Get.to(() => const SettingsPage()),
+                        child: Container(
+                          width: 40, height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5F5F5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.settings_outlined,
+                              color: Colors.black87, size: 20),
+                        ),
                       ),
-                      child: const Icon(Icons.edit_outlined,
-                          color: _primaryColor, size: 20),
-                    ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: _openEditProfile,
+                        child: Container(
+                          width: 40, height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8E8FF),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.edit_outlined,
+                              color: _primaryColor, size: 20),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -514,7 +532,7 @@ class _ProfilePageState extends State<ProfilePage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: jobController.userApplications.map((app) {
-            final jobData = app['jobs'];
+            final jobData = app['job_listings']; // Fixed key
             if (jobData == null) return const SizedBox();
             final job = JobModel.fromJson(jobData);
             final status = app['status'] ?? 'pending';
